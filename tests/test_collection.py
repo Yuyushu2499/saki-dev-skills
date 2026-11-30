@@ -24,11 +24,11 @@ EXPECTED_SKILLS = {
     "saki-ship",
     "saki-comment",
 }
-EXPECTED_AGENTS = {
+DEPRECATED_CUSTOM_AGENTS = (
     "saki-explorer",
     "saki-reviewer",
     "saki-coder",
-}
+)
 ALLOWED_PLUGIN_FIELDS = {
     "name",
     "displayName",
@@ -69,17 +69,23 @@ class CollectionStructureTest(unittest.TestCase):
         if manifest.get("logo"):
             self.assertTrue((REPO_ROOT / manifest["logo"]).is_file(), f"Missing plugin logo: {manifest['logo']}")
 
-        actual_agents = {p.stem for p in AGENTS_DIR.glob("*.md")}
-        self.assertEqual(actual_agents, EXPECTED_AGENTS)
-        for name in EXPECTED_AGENTS:
-            agent_text = (AGENTS_DIR / f"{name}.md").read_text(encoding="utf-8")
-            self.assertIn(f"name: {name}", agent_text)
-            self.assertIn("subagent: true", agent_text)
-            self.assertIn("inheritMcp: false", agent_text)
-            self.assertIn("tools:", agent_text)
-            if name in ("saki-explorer", "saki-reviewer"):
-                self.assertNotIn("edit_file", agent_text.split("---", 2)[1])
-                self.assertNotIn("write_file", agent_text.split("---", 2)[1])
+        # 防止误重新引入插件自定义 Agent，避免触发 Google Antigravity 自定义 Agent 4× 配额计费。
+        custom_agents = sorted(p.name for p in AGENTS_DIR.glob("*.md")) if AGENTS_DIR.is_dir() else []
+        self.assertEqual(
+            custom_agents,
+            [],
+            f"Plugin must not register custom agents (triggers 4x quota multiplier): {custom_agents}",
+        )
+
+        # 确保全部 Skill 文档不再引用已下线的自定义 Agent 名，统一使用内置 research / self。
+        for md_path in SKILLS_DIR.rglob("*.md"):
+            text = md_path.read_text(encoding="utf-8")
+            for legacy_agent in DEPRECATED_CUSTOM_AGENTS:
+                self.assertNotIn(
+                    legacy_agent,
+                    text,
+                    f"{md_path.relative_to(REPO_ROOT)} still references removed custom agent {legacy_agent}",
+                )
 
         hooks_path = REPO_ROOT / "hooks.json"
         self.assertTrue(hooks_path.is_file(), "Missing hooks.json")

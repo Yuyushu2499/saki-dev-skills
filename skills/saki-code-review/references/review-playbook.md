@@ -37,7 +37,7 @@
 
 ## 2. 独立干净上下文审查提示词（高风险改动使用）
 
-对核心产品逻辑做独立深审时，默认开启全新的 Antigravity 原生只读子 Agent **`saki-reviewer`**（`invoke_subagent`，未注册时用 `research`）；仅当用户在对话中显式要求外部 CLI 审查时，才经 `saki-delegate` 以 `--role review` 委托（未指明模型先弹窗确认），避免顺着写代码时的惯性自圆其说：
+对核心产品逻辑做独立深审时，默认开启全新的 Antigravity 内置只读子 Agent **`research`**（`invoke_subagent`，保持 1× 标准配额）；仅当用户在对话中显式要求外部 CLI 审查时，才经 `saki-delegate` 以 `--role review` 委托（未指明模型先弹窗确认），避免顺着写代码时的惯性自圆其说：
 
 ```text
 请以只读方式对当前代码改动执行严格 Code Review（不要修改任何文件，不要触发全量慢测试或弹窗命令）：

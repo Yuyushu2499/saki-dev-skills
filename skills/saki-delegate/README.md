@@ -1,6 +1,6 @@
 # saki-delegate
 
-`saki-delegate` 是 `saki-dev-skills` 的显式跨 CLI 委托工具。日常开发默认在 Antigravity 内闭环（使用 `saki-explorer` / `saki-reviewer` / `saki-coder` 原生子 Agent）；**只有在你在对话框中显式点名外部 CLI 时**，才会激活本 Skill 派发任务。
+`saki-delegate` 是 `saki-dev-skills` 的显式跨 CLI 委托工具。日常开发默认在 Antigravity 内闭环（使用内置只读 `research` 与内置执行 `self` 子 Agent，保持 1× 标准配额）；**只有在你在对话框中显式点名外部 CLI 时**，才会激活本 Skill 派发任务。
 
 ## 特点
 

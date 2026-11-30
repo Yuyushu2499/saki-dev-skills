@@ -14,7 +14,7 @@ metadata:
 
 - **全程严格只读**：探索阶段绝不修改、新建或删除项目文件，不安装依赖，不触发会改动工作区状态、抢占前台窗口焦点或弹出系统权限框的命令。
 - **按熟悉度选最轻路径**：在已知结构或单点定位任务上，直接用宿主自带的检索工具（如 `read_file` / `rg` / 代码骨架工具）直奔目标文件，不强行多跑一轮全仓脚本；只有在进入陌生仓库或做跨模块大改造摸底时才先跑 `REPO_MAP`。
-- **低成本局部读取与原生只读子 Agent**：默认在 Antigravity 内闭环，派发并行探索时优先使用插件内置只读子 Agent **`saki-explorer`**（无写入工具、`inheritMcp: false`）并显式指定轻量快速模型档位（如 `Model: "flash"` 或 `"flash_lite"`；用户的[个人偏好](#个人偏好)另有要求时照偏好）；只按局部行号精读关键函数与类型定义，不把整篇大文件原样塞进主上下文。
+- **低成本局部读取与原生内置只读子 Agent**：默认在 Antigravity 内闭环，派发并行探索时直接使用 Antigravity 内置只读子 Agent **`research`**（天然只读且保持 1× 标准配额，不使用插件自定义 Agent）并显式指定轻量快速模型档位（如 `Model: "flash"` 或 `"flash_lite"`；用户的[个人偏好](#个人偏好)另有要求时照偏好）；只按局部行号精读关键函数与类型定义，不把整篇大文件原样塞进主上下文。
 - **必查现成基建与真实测试入口**：除了查清目标业务链路，必须顺手确认仓库已有的公共组件、共享核心模块、`AGENTS.md` / `GEMINI.md` / `DESIGN.md` 硬约束，以及项目规定使用的真实快测命令（注意排查是否禁用了默认的慢速全量命令）。若 `AGENTS.md` / `GEMINI.md` 有标题含 `saki-dev` 的开发约定小节（`REPO_MAP` 会直接展示），快测与门禁命令、高风险与禁改目录以它为准。
 
 ## 先选探索档位
@@ -23,7 +23,7 @@ metadata:
 | --- | --- | --- | --- |
 | `quick` | 熟悉仓库查单个符号、配置项、报错位置 | 直接检索目标关键词并局部读 1–3 处代码片段（无需跑脚本、无需子 Agent） | 给出精确 `file:line` 结论后停止 |
 | `medium` | 梳理单个功能模块的入口、状态流转与可复用组件 | 局部检索 + 读取 `AGENTS.md` / `GEMINI.md` / `DESIGN.md` 相关约束 + 精读模块核心文件 | 输出模块调用链、可复用基建与局部快测命令 |
-| `thorough` | 初入陌生大仓库、跨多子系统改造前摸底 | 先跑 `REPO_MAP` 看全局结构 → 按独立子系统边界并行派发 2–3 个 `saki-explorer`（`Model: "flash"`） | 汇总结构化探索简报，准备交接方案阶段 |
+| `thorough` | 初入陌生大仓库、跨多子系统改造前摸底 | 先跑 `REPO_MAP` 看全局结构 → 按独立子系统边界并行派发 2–3 个内置只读子 Agent `research`（`Model: "flash"`） | 汇总结构化探索简报，准备交接方案阶段 |
 
 ## 工作流
 
@@ -41,7 +41,7 @@ REPO_MAP --workspace "<项目路径>"
 
 - **`quick` / `medium` 档**：直接定位相关文件，每次按行号读取 40–100 行确认真实调用关系，顺手查看同模块或公共目录下的可复用组件与辅助函数。
 - **`thorough` 档**：阅读 [并行只读探索切片指南](references/parallel-exploration.md)。**按互不重叠的子系统目录划分切片**（不要把强耦合在同一批文件里的视图与状态硬拆给多个子 Agent 重复读取）：
-  - 若当前环境支持原生子 Agent：先运行 `PREFS get saki-explore --host <宿主>` 读取[个人偏好](#个人偏好)。`shared` 对所有宿主生效，`host_text` 只对当前宿主生效，两者冲突时以 `host_text` 为准。偏好写了用哪种子 Agent 机制、什么模型、派几个或怎么回收，就照着做；没写到的部分按默认：在 Antigravity 中通过 `invoke_subagent` 并行启动 2–3 个只读子 Agent（优先 `TypeName: "saki-explorer"`，未注册时退回 `research`），显式指定 `Model: "flash"`（或 `"flash_lite"`）。不要在用户未要求 `/swarm` 且偏好未写明时擅自启动 swarm。命令失败或没有设置时按默认做法继续，不为此打断用户。
+  - 若当前环境支持原生子 Agent：先运行 `PREFS get saki-explore --host <宿主>` 读取[个人偏好](#个人偏好)。`shared` 对所有宿主生效，`host_text` 只对当前宿主生效，两者冲突时以 `host_text` 为准。偏好写了用哪种子 Agent 机制、什么模型、派几个或怎么回收，就照着做；没写到的部分按默认：在 Antigravity 中通过 `invoke_subagent` 并行启动 2–3 个内置只读子 Agent（`TypeName: "research"`），显式指定 `Model: "flash"`（或 `"flash_lite"`）。不要在用户未要求 `/swarm` 且偏好未写明时擅自启动 swarm。命令失败或没有设置时按默认做法继续，不为此打断用户。
   - 若当前环境不支持子 Agent：主 Agent 按子系统顺序逐块做局部行号读取，每读完一块记下 `file:line` 摘要再看下一块。
 
 ### 3. 交叉核验并输出探索简报
@@ -67,7 +67,7 @@ REPO_MAP --workspace "<项目路径>"
 
 ### antigravity
 
-- 用 `invoke_subagent` 派发 `saki-explorer`，模型选 `flash`。
+- 用 `invoke_subagent` 派发内置只读 `research`，模型选 `flash`。
 ```
 
 不要主动询问偏好。用户说“以后探索子 Agent 用某个模型”“探索最多派 2 个子 Agent”这类话时保存：`set` 会整段替换，所以先用 `PREFS get` 取出现有文字，把新要求合并进去再保存，最后把保存后的内容告诉用户。
