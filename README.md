@@ -7,7 +7,7 @@
 <p><strong>为 Google Antigravity 打造的原生工程化开发插件与 Agent Skills 套件</strong></p>
 
 <p>
-  9 个核心 Agent Skills · 1× 标准配额（全内置子 Agent） · ExcalidrawZ MCP 智能配图 · PreToolUse 禁改守卫 · 默认纯内部闭环与显式跨 CLI 委托
+  9 个核心 Agent Skills · 3 个净身原生子 Agent · ExcalidrawZ MCP 智能配图 · PreToolUse 禁改守卫 · 默认纯内部闭环与显式跨 CLI 委托
 </p>
 
 <p>
@@ -35,24 +35,20 @@
 ## 架构全景
 
 <p align="center">
-  <img src="docs/assets/diagrams/system-architecture.png" width="100%" alt="saki-dev-skills 架构全景：Antigravity 宿主、9 个核心研发 Skill、内置子 Agent（research/self）、PreToolUse 禁改守卫、ExcalidrawZ MCP 配图、显式跨 CLI 委托与 GitHub 自动推送流程。">
+  <img src="docs/assets/diagrams/system-architecture.png" width="100%" alt="saki-dev-skills 架构全景：Antigravity 宿主、9 个核心研发 Skill、原生净身子 Agent、PreToolUse 禁改守卫、ExcalidrawZ MCP 配图、显式跨 CLI 委托与 GitHub 自动推送流程。">
 </p>
 
 <p align="center">
   <sub>使用 ExcalidrawZ MCP 绘制 · 可编辑源文件：<a href="docs/assets/diagrams/system-architecture.excalidraw"><code>docs/assets/diagrams/system-architecture.excalidraw</code></a></sub>
 </p>
 
-日常研发默认 **100% 在 Antigravity 内部闭环**（全部通过 Antigravity 原生内置子 Agent `research` / `self` 完成探索、挑刺、实现、审查与排错，保持 **1× 标准配额**，不自动调用外部 CLI）；只有在对话框中**显式要求调用其他 CLI**（如 Codex、Claude Code、Cursor 等）时，才会激活 `saki-delegate`，并在未指明模型时**每次弹出交互式模型选择卡片**（带按任务场景的默认推荐项）。
+日常研发默认 **100% 在 Antigravity 内部闭环**（通过内置轻量净身子 Agent `saki-explorer` / `saki-reviewer` / `saki-coder` 完成探索、挑刺、实现、审查与排错，不自动调用外部 CLI）；只有在对话框中**显式要求调用其他 CLI**（如 Codex、Claude Code、Cursor 等）时，才会激活 `saki-delegate`，并在未指明模型时**每次弹出交互式模型选择卡片**（带按任务场景的默认推荐项）。
 
-> [!IMPORTANT]
-> **关于 Google Antigravity 自定义 Agent 4× 配额政策及本套件适配说明（2026-11）**
+> [!NOTE]
+> **关于 Google Antigravity 自定义 Agent 4× 配额政策与官方撤回说明（2026-11 ~ 2026-12）**
 >
-> 2026 年 11 月底，Google Antigravity（CLI v1.5.17+，GitHub Issue #1890 官方确认）正式执行**自定义 Agent 4 倍配额计费政策**：由 `.agents/agents/*`、**插件自定义 Agent（plugin agents）**及其派生子 Agent 驱动的会话，均按 **4.00×** 速率扣除 Gemini 5 小时与每周额度；而**默认主 Agent、内置 Agent（`research` / `self` / `browser`）、规则文件（`AGENTS.md` / `GEMINI.md`）和 Skills 保持 1× 标准配额不变**。
->
-> 为避免“通过插件自定义 Agent 省下少量 MCP 底座 Token，却换来整轮会话 4 倍扣额”的成本倒挂，本套件已**主动移除原有的 3 个插件自定义 Agent（`agents/saki-explorer.md`、`agents/saki-reviewer.md`、`agents/saki-coder.md`）**：
-> - 所有只读探索、方案挑刺、五维审查、高危操作预检与双路诊断统一改用 Antigravity 内置只读 **`research`** 子 Agent；
-> - 子 Agent 模式下的代码实现与合并门禁统一改用 Antigravity 内置 **`self`** 子 Agent（普通模式仍由默认主会话直接实现）；
-> - 原自定义 Agent 的只读边界、代码 `file:line` 举证、精炼汇报与中文注释纪律已内联沉淀到对应 Skill 提示词契约中，并在 [`tests/test_collection.py`](tests/test_collection.py) 中加入静态回归校验，防止误重新引入插件自定义 Agent。
+> - **政策与反转**：2026 年 11 月底，Google Antigravity（CLI v1.5.17+，[antigravity-cli#1890](https://github.com/google-antigravity/antigravity-cli/issues/1890)）曾以防滥用为由，短暂对自定义 Agent（`.agents/agents/*`、插件自定义 Agent 及其派生子 Agent）执行 **4.00×** 配额计费。在强烈社区反馈后，Google 维护者于同一 Issue（[#issuecomment-7270213103](https://github.com/google-antigravity/antigravity-cli/issues/1890#issuecomment-7270213103)）宣布**已在服务端正式撤回该 4× 调整（客户端无需更新，自定义 Agent 恢复标准 1× 费率）**，同时表示后续仍会探索其他防滥用方式。
+> - **本套件设计策略**：鉴于 4× 计费已撤销，本套件恢复并提供 3 个 `mainAgent: false` + `inheritMcp: false` 净身子 Agent（`saki-explorer` / `saki-reviewer` / `saki-coder`），既剥离无关 MCP Schema 底座、确保工具权限硬隔离，又不会污染主界面右下角的 Agents 选择器；同时各 Skill 均保留“未注册时自动退回 Antigravity 内置 `research` / `self`”的兜底机制，若未来上游政策再次变动，移除 `agents/` 目录即可零成本切回纯内置模式。
 
 ---
 
@@ -60,21 +56,24 @@
 
 ### 1. 九个核心 Skill（`skills/`）
 
-- **探索 · [`saki-explore`](skills/saki-explore/SKILL.md)**：严格只读的结构盘点与调用链追踪，大仓库默认按独立模块派发内置只读子 Agent `research`（`flash` 模型）并行摸底。
-- **方案 · [`saki-plan`](skills/saki-plan/SKILL.md)**：按 `L1 / L2 / L3` 分级制定平实方案，默认由内置只读 `research` 独立挑刺，生成带测试与重构建控频红线的派发契约，支持基于 `research` / `self` 的子 Agent 模式与收尾合并清单。
-- **审查 · [`saki-code-review`](skills/saki-code-review/SKILL.md)**：先核对方案范围、禁改目录与文件膨胀，再由内置只读 `research` 在干净上下文执行五维深度审查。
-- **排错 · [`saki-bug-fix`](skills/saki-bug-fix/SKILL.md)**：先复现再定位根因，在坏数据源头修复，判断普遍问题并全仓排查，止损时默认开两路内置只读 `research` 并行诊断。
+- **探索 · [`saki-explore`](skills/saki-explore/SKILL.md)**：严格只读的结构盘点与调用链追踪，大仓库默认按独立模块派发 `saki-explorer`（`flash` 模型）并行摸底。
+- **方案 · [`saki-plan`](skills/saki-plan/SKILL.md)**：按 `L1 / L2 / L3` 分级制定平实方案，默认由 `saki-reviewer` 独立挑刺，生成带测试与重构建控频红线的派发契约，支持子 Agent 模式与收尾合并清单。
+- **审查 · [`saki-code-review`](skills/saki-code-review/SKILL.md)**：先核对方案范围、禁改目录与文件膨胀，再由 `saki-reviewer` 在干净只读上下文执行五维深度审查。
+- **排错 · [`saki-bug-fix`](skills/saki-bug-fix/SKILL.md)**：先复现再定位根因，在坏数据源头修复，判断普遍问题并全仓排查，止损时默认开两路 `saki-reviewer` 并行诊断。
 - **文档 · [`saki-docs`](skills/saki-docs/SKILL.md)**：遵循“2 核心 + 4 按需”活文档体系（默认中文），支持中途接手项目从真实源码反推生成文档、随功能迭代按 `git diff` 列出影响清单经确认后精准增量同步，以及智能绘图路由（按场景推荐 Mermaid 或本机 ExcalidrawZ MCP 并弹窗确认，支持三级图标配图与扩展其他绘图工具）。
 - **注释 · [`saki-comment`](skills/saki-comment/SKILL.md)**：按多语言行业权威规范（Google Python / TSDoc / JSDoc / GoDoc / Rustdoc / Javadoc / Doxygen）为无注释老项目补全函数文档与核心块中文注释（只解释 Why 不复述 What），同时主动扫描清理过期误导、废话、作者日期与大段注释死代码，严格零逻辑改动。
 - **交付 · [`saki-ship`](skills/saki-ship/SKILL.md)**：交付前分支保护与敏感文件预检 + 中文提交规范（`Conventional Commits` 前缀 + 中文描述）并推送远端；开发分支测试通过后可直接自动提交推送，`main` / `master` 保护分支必须先确认，也可随时手动调用。
 - **治理 · [`saki-govern`](skills/saki-govern/SKILL.md)**：体检并治理 `AGENTS.md` / `GEMINI.md`、`.agents/skills/` 与 `.agents/plugins/`、快慢测试分层、Worktree 卫生，以及支持 Antigravity `generative_ui` 渲染的交互式分支看板。
-- **显式跨 CLI 委托 · [`saki-delegate`](skills/saki-delegate/SKILL.md)**：支持 9 种外部 CLI（`claude`、`codex`、`agy`、`cursor`、`opencode`、`workbuddy`、`dsh`、`grok`、`kimi`）。仅在你显式点名外部 CLI 时触发（调用 `agy` 时也不传 `--agent` 参数，避免触发 4× 计费）；只要本次未指明模型，每次均通过 `ask_question` 弹出模型选择卡片并给出按任务推荐的默认模型。
+- **显式跨 CLI 委托 · [`saki-delegate`](skills/saki-delegate/SKILL.md)**：支持 9 种外部 CLI（`claude`、`codex`、`agy`、`cursor`、`opencode`、`workbuddy`、`dsh`、`grok`、`kimi`）。仅在你显式点名外部 CLI 时触发；只要本次未指明模型，每次均通过 `ask_question` 弹出模型选择卡片并给出按任务推荐的默认模型。
 
 ### 2. Antigravity 原生增强能力
 
 - **原生 Plugin 清单（[`plugin.json`](plugin.json)）**：可作为单个插件在 Antigravity Customizations 页面一键启停，同时保留标准 `skills/` 结构兼容其他宿主。
 - **插件常驻工程规则（[`rules/AGENTS.md`](rules/AGENTS.md)）**：随插件开启自动生效——开发分支测试通过后自动按 `saki-ship` 中文提交推送（保护主分支），日常写代码自动补合理中文注释并顺手清理劣质注释。
-- **零自定义 Agent、全程 1× 配额闭环**：不注册任何 `agents/*.md` 自定义 Agent，全部复用 Antigravity 原生内置 `research`（只读探索/挑刺/审查/诊断）与 `self`（隔离写任务与门禁），并通过 Skill 提示词契约守住边界与输出精简度。
+- **专用轻量净身子 Agent（`agents/`）**：全部设置 `inheritMcp: false` 剥离无关 MCP 底座 Token 开销：
+  - [`saki-explorer`](agents/saki-explorer.md)：纯只读探索子 Agent（无 `edit_file`/`write_file`）。
+  - [`saki-reviewer`](agents/saki-reviewer.md)：纯只读独立审查、方案挑刺与高危操作检查子 Agent。
+  - [`saki-coder`](agents/saki-coder.md)：严格遵循派发契约与快规则测试节奏的实现子 Agent。
 - **禁改目录事前硬拦截（[`hooks.json`](hooks.json) + [`hooks/guard_do_not_edit.py`](hooks/guard_do_not_edit.py)）**：`PreToolUse` 钩子自动读取目标仓库 `AGENTS.md` / `GEMINI.md` / `CLAUDE.md` 中 `saki-dev` 小节的 `禁改`（`do-not-edit`）规则，在 `edit_file` / `write_file` 动手前一瞬间直接拦截越界写入。
 
 ---
@@ -110,8 +109,8 @@ npx skills add Yuyushu2499/saki-dev-skills
 以开发一个跨模块新功能为例，整套套件会自然串联成 5 步闭环：
 
 1. **摸底查代码**：先用 `saki-explore` 只读查清现有调用链、可复用基建与局部快测命令；
-2. **写方案并实现**：用 `saki-plan` 出人看得懂的方案（自动由内置只读 `research` 挑刺）→ 你确认取舍后按契约编码并跑局部快测；
-3. **独立把关**：实现完成后自动衔接 `saki-code-review`，先查越界/禁改/文件膨胀，高风险改动自动开干净只读的内置 `research` 五维深审；
+2. **写方案并实现**：用 `saki-plan` 出人看得懂的方案（自动由 `saki-reviewer` 挑刺）→ 你确认取舍后按契约编码并跑局部快测；
+3. **独立把关**：实现完成后自动衔接 `saki-code-review`，先查越界/禁改/文件膨胀，高风险改动自动开干净只读的 `saki-reviewer` 五维深审；
 4. **同步活文档**：合并前经 `saki-docs` 按真实 `git diff` 列出受影响文档清单，你确认后精准增量更新；
 5. **中文提交推送**：跑通合并门禁后由 `saki-ship` 安全预检，在开发分支自动中文 `commit + push`（若在 `main` / `master` 保护分支则会先向你确认）。
 
@@ -157,7 +156,7 @@ npx skills add Yuyushu2499/saki-dev-skills
 
 ## 回归测试
 
-无需调用任何模型即可在几秒内跑完全仓单元测试（含插件清单、常驻规则、无自定义 Agent 防回归校验、Hook 拦截与全部 Skill 脚本）：
+无需调用任何模型即可在几秒内跑完全仓单元测试（含插件清单、常驻规则、子 Agent、Hook 拦截与全部 Skill 脚本）：
 
 ```bash
 python3 scripts/verify_repo.py

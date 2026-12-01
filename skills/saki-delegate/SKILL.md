@@ -12,7 +12,7 @@ metadata:
 
 ## 核心规则
 
-- **显式触发原则（严禁自动外派）**：平时默认在 Antigravity 内闭环（使用内置只读 `research` 与内置执行 `self` 子 Agent，保持 1× 标准配额）。**只有用户在对话框里明确提到要调用外部 CLI**（如“用 codex 审一下”“让 claude 实现”“用 saki-delegate 派给 cursor”）时才调用本 Skill；其他 Skill 不得默认自动触发外部 CLI 或强制走 onboarding。
+- **显式触发原则（严禁自动外派）**：平时默认在 Antigravity 内闭环（使用 `saki-explorer` / `saki-reviewer` / `saki-coder`）。**只有用户在对话框里明确提到要调用外部 CLI**（如“用 codex 审一下”“让 claude 实现”“用 saki-delegate 派给 cursor”）时才调用本 Skill；其他 Skill 不得默认自动触发外部 CLI 或强制走 onboarding。
 - **未指明模型时每次必弹窗确认（`ask_question`）**：只要用户本次对话里**没有显式指定模型 ID / 模型名**，无论本地 `config.json` 是否存过默认模型，**每次调用外部 CLI 前都必须先用 `ask_question` 弹出模型选择卡片**，按任务场景给出 `(Recommended)` 默认推荐项，等用户点选后再执行（`dsh` 不支持 `--model` 参数，直接如实说明而不弹模型选框）。
 - 用户只说自然语言，由当前 Agent 执行包装器，不要求用户另开终端。
 - 每次只委托一个边界清楚的任务；严格使用用户点名的 runner，绝不自动静默替换成其他 runner。

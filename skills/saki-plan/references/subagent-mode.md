@@ -23,18 +23,18 @@
 | 验收：读汇报，看 `git status` 和 `git diff --stat`，跑契约里的一条验收命令只看结果 | 独立审查和方案挑刺 |
 | 决定返工、合并、止损或砍掉 | 合并前跑门禁、整理 Worktree 并汇报 |
 
-主 Agent 不打开源码文件逐行阅读，不修改文件。需要看代码细节才能做决定时，派一个内置只读子 Agent（`research`）去看，并让它回答一个具体问题，例如“导出入口在哪个函数、有没有现成的进度回调”。
+主 Agent 不打开源码文件逐行阅读，不修改文件。需要看代码细节才能做决定时，派一个只读子 Agent（`saki-explorer`）去看，并让它回答一个具体问题，例如“导出入口在哪个函数、有没有现成的进度回调”。
 
-## 3. 派给谁（默认纯 Antigravity 原生内置闭环，保持 1× 配额）
+## 3. 派给谁（默认纯 Antigravity 原生闭环）
 
-| 工作 | 默认派发方式（Antigravity 内置 Agent） | 显式跨 CLI 时 |
+| 工作 | 默认派发方式（Antigravity 原生） | 显式跨 CLI 时 |
 | --- | --- | --- |
-| 探索、回答代码问题 | `invoke_subagent` → 内置只读 **`research`**（`Model: "flash"`），按 `saki-explore` 查 | 仅用户显式要求外部 CLI 时走 `saki-delegate` |
-| 实现 | `invoke_subagent` → 内置 **`self`**；多路并行时传 `Workspace: "share"` | 仅用户显式点名外部 CLI 时走 `saki-delegate --role implement`（未指明模型先弹窗） |
-| 方案挑刺 | `invoke_subagent` → 内置只读 **`research`**（提示词要求对照真实源码附 `file:line`） | 仅用户显式点名外部 CLI 时走 `saki-delegate --role critique`（未指明模型先弹窗） |
-| 代码审查 | `invoke_subagent` → 内置只读 **`research`**（按 `saki-code-review` 五维核查） | 仅用户显式点名外部 CLI 时走 `saki-delegate --role review`（未指明模型先弹窗） |
-| 原因不明的缺陷 | `invoke_subagent` → 内置 **`self`**，要求按 `saki-bug-fix` 执行并在确认点停下汇报 | 止损双路会诊仅在用户显式要求时走 `saki-delegate --role diagnose` |
-| 合并门禁 | `invoke_subagent` → 内置 **`self`** 跑门禁并汇报结果；提交、合并、删除分支仍由主 Agent 决定并经用户确认 | 同上 |
+| 探索、回答代码问题 | `invoke_subagent` → **`saki-explorer`**（`Model: "flash"`，未注册时退回 `research`），按 `saki-explore` 查 | 仅用户显式要求外部 CLI 时走 `saki-delegate` |
+| 实现 | `invoke_subagent` → **`saki-coder`**（未注册时退回 `self`）；多路并行时传 `Workspace: "share"` | 仅用户显式点名外部 CLI 时走 `saki-delegate --role implement`（未指明模型先弹窗） |
+| 方案挑刺 | `invoke_subagent` → **`saki-reviewer`**（只读，未注册时退回 `research`） | 仅用户显式点名外部 CLI 时走 `saki-delegate --role critique`（未指明模型先弹窗） |
+| 代码审查 | `invoke_subagent` → **`saki-reviewer`**（只读，按 `saki-code-review`） | 仅用户显式点名外部 CLI 时走 `saki-delegate --role review`（未指明模型先弹窗） |
+| 原因不明的缺陷 | `invoke_subagent` → **`saki-coder`**，要求按 `saki-bug-fix` 执行并在确认点停下汇报 | 止损双路会诊仅在用户显式要求时走 `saki-delegate --role diagnose` |
+| 合并门禁 | `invoke_subagent` → **`saki-coder`** 跑门禁并汇报结果；提交、合并、删除分支仍由主 Agent 决定并经用户确认 | 同上 |
 
 ## 4. 派发提示与汇报格式
 
@@ -63,8 +63,8 @@
 
 ## 6. 并行与隔离
 
-- 多个写代码的子 Agent 同时工作时，优先给内置 `self` 传 `Workspace: "share"` 获得共享仓库目录的独立工作副本（外部 CLI 场景用独立 Git Worktree），契约里允许修改的文件互不重叠。
-- 只读子 Agent（`research`）共用主工作目录即可（`Workspace: "inherit"`）。
+- 多个写代码的子 Agent 同时工作时，优先给 `saki-coder` 传 `Workspace: "share"` 获得共享仓库目录的独立工作副本（外部 CLI 场景用独立 Git Worktree），契约里允许修改的文件互不重叠。
+- 只读子 Agent（`saki-explorer` / `saki-reviewer`）共用主工作目录即可（`Workspace: "inherit"`）。
 - 记下每个写任务子 Agent 的任务、分支和工作区路径，收尾合并时用。
 - **控制拆单粒度，减少冷启动往返**：多子 Agent 拆单用于互不依赖的并行子任务、独立审查或疑难双路会诊；同一模块内的紧密跟进与小步修复优先用 `send_message` 续接原执行子 Agent，不反复另开只读探索加全新执行器重读同一批大文件。
 - **独占资源分工验证，不重复空跑**：涉及真机、模拟器、远程独占环境或高耗时集成套时，由单一角色运行并产出日志与产物证据，其余审查或核验角色按职责分工复用该证据，避免多个子 Agent 串行重复跑同一套重测。
